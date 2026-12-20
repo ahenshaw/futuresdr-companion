@@ -48,9 +48,20 @@ fn main() -> eframe::Result {
             std::process::exit(headless(command, project));
         }
     }
-    // Save goes back to the file the graph came from; a built-in graph has
-    // none, so it saves to the default name.
-    let path = file.filter(|f| !f.starts_with('@')).unwrap_or("flowgraph.json").to_owned();
+    // Save goes back to the file the graph came from. A built-in graph has
+    // none, so it saves to a file named after it, which `--load` opens; the
+    // built-in itself is always the original.
+    let path = match file {
+        Some(builtin) if builtin.starts_with('@') => format!("{}.json", &builtin[1..]),
+        Some(file) => file.to_owned(),
+        None => "flowgraph.json".to_owned(),
+    };
+    let opened = match file {
+        Some(builtin) if builtin.starts_with('@') => {
+            format!("Opened the built-in {builtin}. Save writes {path}; open it again with --load {path}.")
+        }
+        _ => String::new(),
+    };
 
     let project: Rc<RefCell<Project>> = Rc::default();
     let runner = Runner::default();
@@ -69,7 +80,7 @@ fn main() -> eframe::Result {
     let generate_defs = defs.clone();
     let layout_project = project.clone();
 
-    let closed = EditorApp::new(blocks::library(&defs))
+    let mut app = EditorApp::new(blocks::library(&defs))
         .graph(graph)
         .style(EditorStyle::blender_dark())
         .title("FutureSDR Companion")
@@ -91,8 +102,11 @@ fn main() -> eframe::Result {
         .layout(move |ui, app| {
             let project = layout_project.borrow().clone();
             layout(ui, app, &project, &runner, &mut layout_view.borrow_mut());
-        })
-        .run();
+        });
+    if !opened.is_empty() {
+        app.status(opened);
+    }
+    let closed = app.run();
     on_exit.stop();
     view.borrow().save();
     closed
@@ -204,12 +218,19 @@ enum Tab {
 fn layout(ui: &mut egui::Ui, app: &mut EditorApp, project: &Project, runner: &Runner, view: &mut View) {
     // Follow the window's size, to open at it next time. A maximized
     // window keeps the size it had before, to return to.
-    let (inner, maximized) = ui.ctx().input(|i| (i.viewport().inner_rect, i.viewport().maximized));
-    view.maximized = maximized.unwrap_or(false);
+    let (inner, maximized, fullscreen, closing) = ui.ctx().input(|i| {
+        let v = i.viewport();
+        (v.inner_rect, v.maximized, v.fullscreen, v.close_requested())
+    });
+    // A closing window, or one not on screen, says nothing true about its
+    // size or state, so the last good reading is kept.
     if let Some(inner) = inner
-        && !view.maximized
+        && !closing
     {
-        view.size = [inner.width(), inner.height()];
+        view.maximized = maximized.unwrap_or(false) || fullscreen.unwrap_or(false);
+        if !view.maximized {
+            view.size = [inner.width(), inner.height()];
+        }
     }
 
     let style = &mut app.editor.style;

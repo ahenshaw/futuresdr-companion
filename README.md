@@ -136,7 +136,8 @@ futuresdr-companion --run   [graph.json]   # write, build and run it
 
 In place of a file, `@tone` is the graph the editor opens with, `@gui` shows
 every GUI display, and `@every` uses every block. Save writes back to the
-file a graph was loaded from. `--build @every` checks every block's
+file a graph was loaded from; a built-in is saved to a file named after it
+(`@gui` to `gui.json`), since `@gui` itself always opens the original. `--build @every` checks every block's
 constructor against the real FutureSDR crate in one go.
 
 ## Working on nodez alongside

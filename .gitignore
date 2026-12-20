@@ -4,3 +4,7 @@ target/
 /flowgraph.json
 # A local override of the nodez dependency; see the README.
 /.cargo/config.toml
+# Built-in graphs save under their own names.
+/gui.json
+/tone.json
+/every.json
