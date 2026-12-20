@@ -138,3 +138,14 @@ In place of a file, `@tone` is the graph the editor opens with, `@gui` shows
 every GUI display, and `@every` uses every block. Save writes back to the
 file a graph was loaded from. `--build @every` checks every block's
 constructor against the real FutureSDR crate in one go.
+
+## Working on nodez alongside
+
+nodez comes from its GitHub repository. To build against a local checkout
+instead, so changes to it show up here before they are pushed, put nodez
+beside this repository and add a `.cargo/config.toml` (it is gitignored):
+
+```toml
+[patch."https://github.com/ahenshaw/nodez"]
+nodez = { path = "../nodez/nodez" }
+```

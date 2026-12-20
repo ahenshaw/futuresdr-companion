@@ -2,3 +2,5 @@ target/
 /flowgraphs
 # The editor saves here by default.
 /flowgraph.json
+# A local override of the nodez dependency; see the README.
+/.cargo/config.toml
