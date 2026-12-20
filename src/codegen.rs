@@ -114,6 +114,7 @@ impl<'a> Generator<'a> {
 
     fn run(mut self, shown: &Graph) -> Project {
         let mut project = self.options();
+        self.imported();
         self.order();
         self.name_nodes();
         self.infer_types();
@@ -236,6 +237,24 @@ impl<'a> Generator<'a> {
             name,
             release,
             ..Project::default()
+        }
+    }
+
+    /// What an import of a GNU Radio flowgraph left to do: its placeholders
+    /// and its warnings, until they are dealt with.
+    fn imported(&mut self) {
+        for node in self.graph.nodes() {
+            let Some(def) = self.def(node.id) else { continue };
+            let title = &node.title;
+            if def.placeholder {
+                self.problems.push(format!(
+                    "\u{201C}{title}\u{201D} is a GNU Radio block with no FutureSDR block yet: replace it, or delete it."
+                ));
+            } else if node.comment.lines().any(|line| line.starts_with('\u{26A0}')) {
+                self.problems.push(format!(
+                    "\u{201C}{title}\u{201D} has a \u{26A0} under it: check it, then right-click \u{203A} Comment\u{2026} to clear it."
+                ));
+            }
         }
     }
 
@@ -656,7 +675,7 @@ impl<'a> Generator<'a> {
                     (true, _) => format!("Some({literal})"),
                 }
             }
-            ParamKind::Text => {
+            ParamKind::Text | ParamKind::LongText => {
                 let text = value(param.name).and_then(|v| v.as_str().map(str::to_owned));
                 format!("{:?}", text.unwrap_or_default())
             }

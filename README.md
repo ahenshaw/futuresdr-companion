@@ -51,7 +51,7 @@ because FutureSDR 0.10 uses unstable features.
 
 | Category | Blocks |
 |---|---|
-| Program | Options, Variable |
+| Program | Options, Variable, Note |
 | Sources | Signal Source, Null Source, File Source, SDR Source (Seify), Audio Source |
 | Flow | Throttle, Head, Delay |
 | Math | Combine, Multiply Const, Complex to Real, Quadrature Demod, Apply (any Rust expression) |
@@ -59,6 +59,7 @@ because FutureSDR 0.10 uses unstable features.
 | Sinks | Audio Sink, SDR Sink (Seify), File Sink, Null Sink, Tag Debug |
 | GUI | Time Sink, Frequency Sink, Waterfall Sink, Constellation Sink, Number Sink, Range, Chooser, Check Box |
 | Messages | Message Source, Message Sink |
+| Import | GNU Radio Block (a placeholder; see below) |
 
 ## GUI sinks
 
@@ -132,6 +133,7 @@ futuresdr-companion graph.json             # the same
 futuresdr-companion --print [graph.json]   # print the program
 futuresdr-companion --build [graph.json]   # write and build it
 futuresdr-companion --run   [graph.json]   # write, build and run it
+futuresdr-companion flowgraph.grc          # import a GNU Radio Companion file
 ```
 
 In place of a file, `@tone` is the graph the editor opens with, `@gui` shows
@@ -139,6 +141,44 @@ every GUI display, and `@every` uses every block. Save writes back to the
 file a graph was loaded from; a built-in is saved to a file named after it
 (`@gui` to `gui.json`), since `@gui` itself always opens the original. `--build @every` checks every block's
 constructor against the real FutureSDR crate in one go.
+
+## Importing GNU Radio Companion flowgraphs
+
+A `.grc` file can go wherever a graph can: `futuresdr-companion fm.grc`
+opens it in the editor, and `--print`, `--build` and `--run` take one too.
+Both GNU Radio 3.7's XML and the YAML of 3.8 and later are read. Save writes
+`fm.json` beside it and leaves the `.grc` alone.
+
+Each block becomes the FutureSDR block that does the same job, in GRC's
+place on the canvas, spaced out where the taller nodes would overlap:
+
+- **Variables and GUI controls carry over.** A QT GUI Range or WX slider
+  becomes a Range, a chooser a Chooser, a check box a Check Box. A
+  parameter that names one of them is wired to it.
+- **GRC's Python is worked out where it can be.** `samp_rate / 2` becomes
+  its value, with Python 2's integer division for 3.7 files. Literals,
+  arithmetic, the flowgraph's variables and the `math` functions are
+  understood. Firdes calls, strings and lists are not.
+- **Virtual sinks and sources become plain wires.** A disabled block is
+  muted.
+
+What does not carry over is written in a comment under the node, as GRC
+draws a block's comment:
+
+- **⚠ lines, in amber, are something lost or changed.** For example, an
+  expression that followed a slider and is now a fixed number, a waveform
+  FutureSDR does not make, or a setting it has no place for. Each node with
+  one is listed among the problems.
+- **Plain lines are notes.** For example, a value worked out from
+  `samp_rate / lpf_decim`, or a filter window that differs.
+- **Placeholders.** A block with no FutureSDR equivalent becomes a **GNU
+  Radio Block** placeholder. It keeps the block's wires, its key and its
+  settings, so it can be replaced by hand. The program is built without it,
+  and it stays among the problems until it is replaced or deleted.
+
+Right-click a node and choose **Comment…** to edit or clear its comment
+(Ctrl+Enter or a click elsewhere finishes), or double-click the comment.
+Clearing the ⚠ lines takes the node off the problem list.
 
 ## Working on nodez alongside
 

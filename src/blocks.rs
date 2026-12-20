@@ -59,6 +59,8 @@ pub enum ParamKind {
     Text,
     /// Rust source, pasted in as written.
     Code,
+    /// Several lines of text, for a node that only shows it.
+    LongText,
     Bool,
     /// A dropdown of (label, Rust) pairs: the label is shown and saved, the
     /// Rust is emitted.
@@ -115,6 +117,9 @@ pub struct BlockDef {
     pub value_output: Option<&'static str>,
     /// A control in the program's window: its live value is `<name>_value`.
     pub control: bool,
+    /// Stands in for a GNU Radio block that has no FutureSDR one: its inputs
+    /// and outputs take any number of wires, to keep the ones it had.
+    pub placeholder: bool,
 }
 
 impl BlockDef {
@@ -192,6 +197,9 @@ impl BlockDef {
     }
     fn text(self, name: &'static str, label: &'static str, default: &str) -> Self {
         self.with_param(name, label, ParamKind::Text, Value::Text(default.into()))
+    }
+    fn long_text(self, name: &'static str, label: &'static str, default: &str) -> Self {
+        self.with_param(name, label, ParamKind::LongText, Value::Text(default.into()))
     }
     fn code_param(self, name: &'static str, label: &'static str, default: &str) -> Self {
         self.with_param(name, label, ParamKind::Code, Value::Text(default.into()))
@@ -285,6 +293,9 @@ pub fn all() -> Vec<BlockDef> {
             .help("The variable's name in the generated Rust.")
             .float("value", "Value", "f64", 48000.0)
             .value_output("out"),
+        block("note", "Note", "Program")
+            .doc("Text on the canvas, for whoever reads the graph. Not part of the program.", "comment, text, label, remark")
+            .long_text("text", "Text", ""),
         // ----------------------------------------------------------- source
         block("signal_source", "Signal Source", "Sources")
             .doc("A tone, from SignalSourceBuilder.", "tone, oscillator, nco, sine, cosine")
@@ -600,6 +611,21 @@ pub fn all() -> Vec<BlockDef> {
             .msg_in("in")
             .uses(&["futuresdr::blocks::MessageSink"])
             .code("MessageSink::new()"),
+        // ----------------------------------------------------------- import
+        BlockDef { placeholder: true, ..block("grc_block", "GNU Radio Block", "Import") }
+            .doc(
+                "A GNU Radio block an imported flowgraph had, which FutureSDR has no block for yet. \
+                 It keeps the block's wires and settings, so it can be replaced by hand; the \
+                 program is built without it.",
+                "grc, gnuradio, import, unsupported, placeholder",
+            )
+            .input("in", T)
+            .msg_in("msg in")
+            .output("out", T)
+            .msg_out("msg out")
+            .text("key", "GRC Block", "")
+            .help("The block's key in GNU Radio Companion.")
+            .long_text("settings", "Settings", ""),
     ]
 }
 
@@ -666,7 +692,7 @@ fn template(library: &mut NodeLibrary, def: &BlockDef) -> NodeTemplate {
 
     for port in &def.inputs {
         let mut socket = SocketSpec::new(port.name, port_type(port.kind)).label(port.name);
-        if port.kind == PortKind::Message {
+        if port.kind == PortKind::Message || def.placeholder {
             socket = socket.multi().optional();
         }
         template = template.input(socket);
@@ -706,6 +732,7 @@ fn template(library: &mut NodeLibrary, def: &BlockDef) -> NodeTemplate {
             // A text box shows its label only as the hint when it is empty.
             ParamKind::Text => Widget::text(),
             ParamKind::Code => Widget::text_hint(format!("{} (Rust)", param.label)),
+            ParamKind::LongText => Widget::Text { multiline: true, hint: param.label.to_owned() },
             ParamKind::Bool => Widget::Checkbox,
             ParamKind::Choice(options) => Widget::combo(options.iter().map(|(label, _)| *label)),
             ParamKind::Driver => Widget::combo(DRIVERS.iter().map(|(label, ..)| *label)),
@@ -726,7 +753,7 @@ fn template(library: &mut NodeLibrary, def: &BlockDef) -> NodeTemplate {
                 .label(param.label)
                 .description(help)
                 // Code needs the whole row; its hint and hover say what it is.
-                .show_label(!matches!(param.kind, ParamKind::Code))
+                .show_label(!matches!(param.kind, ParamKind::Code | ParamKind::LongText))
                 .default_value(param.default.clone()),
         );
     }

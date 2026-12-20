@@ -9,4 +9,6 @@ publish = false
 
 [dependencies]
 nodez = { git = "https://github.com/ahenshaw/nodez", branch = "main", features = ["app"] }
+roxmltree = "0.21.3"
 serde_json = "1"
+yaml-rust2 = "0.13.2"

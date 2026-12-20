@@ -56,6 +56,7 @@ pub fn every_block(library: &NodeLibrary) -> Graph {
         graph.add_node(library, template, egui::pos2(0.0, 0.0))
     };
     let options = add("options");
+    add("note");
     let samp_rate = add("variable");
     let audio_rate = add("variable");
     let sdr = add("seify_source");
@@ -314,7 +315,8 @@ mod tests {
         let defs = crate::blocks::all();
         let library = crate::blocks::library(&defs);
         let graph = every_block(&library);
-        for def in &defs {
+        // A placeholder is never meant to be built.
+        for def in defs.iter().filter(|def| !def.placeholder) {
             let id = library.id(def.id).expect("registered");
             assert!(graph.nodes_of_template(id).next().is_some(), "{} is missing", def.id);
         }

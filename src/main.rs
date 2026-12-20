@@ -8,7 +8,8 @@
 //!     futuresdr-companion --build [FILE]  write and build it, no window
 //!     futuresdr-companion --run [FILE]    write, build and run it, no window
 //!
-//! FILE is a saved graph or a built-in one. Without it, the commands use the
+//! FILE is a saved graph, a GNU Radio Companion `.grc` file to import, or a
+//! built-in one. Without it, the commands use the
 //! starting graph, `@tone`; `@every` is a graph
 //! with every block in it, which checks every constructor in one build, and
 //! `@gui` one that shows every kind of GUI display.
@@ -17,6 +18,7 @@
 
 mod blocks;
 mod codegen;
+mod grc;
 mod runner;
 mod sample;
 
@@ -40,7 +42,7 @@ fn main() -> eframe::Result {
         // A bare file opens in the editor, as `--load` does.
         file => (None, file),
     };
-    let graph = graph(file, &library);
+    let (graph, imported) = graph(file, &library, &defs);
     match command {
         None | Some("--load") => {}
         Some(command) => {
@@ -53,6 +55,8 @@ fn main() -> eframe::Result {
     // built-in itself is always the original.
     let path = match file {
         Some(builtin) if builtin.starts_with('@') => format!("{}.json", &builtin[1..]),
+        // An import is saved beside the .grc, which is left as it was.
+        Some(file) if imported.is_some() => std::path::Path::new(file).with_extension("json").display().to_string(),
         Some(file) => file.to_owned(),
         None => "flowgraph.json".to_owned(),
     };
@@ -60,7 +64,10 @@ fn main() -> eframe::Result {
         Some(builtin) if builtin.starts_with('@') => {
             format!("Opened the built-in {builtin}. Save writes {path}; open it again with --load {path}.")
         }
-        _ => String::new(),
+        _ => match &imported {
+            Some(summary) => format!("{summary} Save writes {path}."),
+            None => String::new(),
+        },
     };
 
     let project: Rc<RefCell<Project>> = Rc::default();
@@ -487,9 +494,10 @@ fn show_log(ui: &mut egui::Ui, runner: &Runner, project: &Project) -> bool {
 // ----------------------------------------------------------------- headless
 
 /// The graph `file` names: a saved graph, `@every` or `@gui`, or with no
-/// file the tone the editor opens on.
-fn graph(file: Option<&str>, library: &NodeLibrary) -> Graph {
-    match file {
+/// file the tone the editor opens on. An imported `.grc` comes with a line
+/// saying what carried over.
+fn graph(file: Option<&str>, library: &NodeLibrary, defs: &[blocks::BlockDef]) -> (Graph, Option<String>) {
+    let graph = match file {
         None | Some("@tone") => sample::build(library),
         Some("@every") => sample::every_block(library),
         Some("@gui") => sample::gui_demo(library),
@@ -497,8 +505,22 @@ fn graph(file: Option<&str>, library: &NodeLibrary) -> Graph {
             eprintln!("no built-in graph {other}; there are @tone, @gui and @every");
             std::process::exit(2);
         }
+        Some(path) if path.ends_with(".grc") => {
+            let text = std::fs::read_to_string(path).unwrap_or_else(|e| {
+                eprintln!("{path}: {e}");
+                std::process::exit(2);
+            });
+            let imported = grc::import(&text, library, defs).unwrap_or_else(|e| {
+                eprintln!("{path}: {e}");
+                std::process::exit(2);
+            });
+            let summary = imported.summary();
+            eprintln!("{path}: {summary}");
+            return (imported.graph, Some(summary));
+        }
         Some(path) => load(path, library),
-    }
+    };
+    (graph, None)
 }
 
 fn load(path: &str, library: &NodeLibrary) -> Graph {
