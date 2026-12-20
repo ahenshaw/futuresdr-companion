@@ -41,6 +41,9 @@ pub struct Project {
     /// What each wired number input reads, for the editor to show on hover,
     /// since a wired input has no value box of its own.
     pub notes: HashMap<nodez::SocketRef, String>,
+    /// The sample type each generic stream port turned out to carry, for
+    /// the editor to color it by.
+    pub socket_types: HashMap<(nodez::SocketRef, nodez::SocketKind), nodez::DataTypeId>,
 }
 
 impl Project {
@@ -182,6 +185,7 @@ impl<'a> Generator<'a> {
 
         project.cargo_toml = cargo_toml(&project.name, &features, gui);
         project.main_rs = main;
+        let socket_types = self.resolved_ports();
         project.problems = self.problems;
         // Groups are flattened before generating, so the nodes in the program
         // carry new ids; light up the ones that are on the canvas as drawn.
@@ -190,6 +194,10 @@ impl<'a> Generator<'a> {
             .iter()
             .copied()
             .filter(|id| shown.contains_node(*id))
+            .collect();
+        project.socket_types = socket_types
+            .into_iter()
+            .filter(|((socket, _), _)| shown.contains_node(socket.node))
             .collect();
         project.notes = self.notes.into_iter().filter(|(socket, _)| shown.contains_node(socket.node)).collect();
         project
@@ -427,6 +435,26 @@ impl<'a> Generator<'a> {
                 }
             }
         }
+    }
+
+    /// Every generic stream port whose type was worked out, with the socket
+    /// type of what it carries.
+    fn resolved_ports(&mut self) -> Vec<((nodez::SocketRef, nodez::SocketKind), nodez::DataTypeId)> {
+        let mut found = Vec::new();
+        for &id in &self.order.clone() {
+            let def = self.def(id).expect("ordered nodes have defs");
+            let sides = [(&def.inputs, nodez::SocketKind::Input), (&def.outputs, nodez::SocketKind::Output)];
+            for (ports, kind) in sides {
+                for port in ports {
+                    let PortKind::Stream(Item::Var(var)) = port.kind else { continue };
+                    let Some(ty) = self.resolved(Term::Var(id, var)) else { continue };
+                    if let Some(ty) = self.library.types.id(ty) {
+                        found.push(((nodez::SocketRef::new(id, port.name), kind), ty));
+                    }
+                }
+            }
+        }
+        found
     }
 
     fn var_type(&mut self, node: NodeId, var: &str) -> String {

@@ -352,6 +352,7 @@ fn layout(ui: &mut egui::Ui, app: &mut EditorApp, project: &Project, runner: &Ru
     );
     view.code ^= flip;
     app.editor.notes.clone_from(&project.notes);
+    app.editor.shown_types.clone_from(&project.socket_types);
     egui::CentralPanel::no_frame().show(ui, |ui| app.show_canvas(ui));
 }
 

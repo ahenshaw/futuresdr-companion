@@ -263,6 +263,22 @@ mod tests {
         }
     }
 
+    /// Generic stream sockets report the type they turned out to carry, so
+    /// the editor can color them by it.
+    #[test]
+    fn generic_sockets_report_their_worked_out_type() {
+        let defs = crate::blocks::all();
+        let library = crate::blocks::library(&defs);
+        let graph = gui_demo(&library);
+        let throttle = graph.nodes().find(|n| n.title == "Throttle").unwrap().id;
+        let types = crate::codegen::generate(&graph, &library, &defs).socket_types;
+        let complex = library.types.id("Complex32").unwrap();
+        for kind in [nodez::SocketKind::Input, nodez::SocketKind::Output] {
+            let port = if kind == nodez::SocketKind::Input { "input" } else { "output" };
+            assert_eq!(types.get(&(nodez::SocketRef::new(throttle, port), kind)), Some(&complex));
+        }
+    }
+
     /// A wired input has no value box, so its hover note says what it reads.
     #[test]
     fn wired_inputs_say_what_they_read() {
