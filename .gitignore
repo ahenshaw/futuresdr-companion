@@ -1,0 +1,4 @@
+target/
+/flowgraphs
+# The editor saves here by default.
+/flowgraph.json

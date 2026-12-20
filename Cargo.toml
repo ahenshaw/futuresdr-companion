@@ -1,0 +1,12 @@
+[package]
+name = "futuresdr-companion"
+description = "A visual flowgraph editor for FutureSDR that writes, builds and runs the Rust program."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+nodez = { path = "../nodez/nodez", features = ["app"] }
+serde_json = "1"
