@@ -1,0 +1,13 @@
+[package]
+name = "fsdr-blocks"
+description = "FutureSDR blocks the companion uses in place of the stock ones: a Throttle that releases samples in chunks."
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+futuresdr = { version = "0.10", default-features = false }
+
+# Built on its own: FutureSDR needs nightly, the editor does not.
+[workspace]

@@ -356,7 +356,7 @@ pub fn all() -> Vec<BlockDef> {
             .input("input", T)
             .output("output", T)
             .float("rate", "Sample Rate", "f64", 48000.0)
-            .uses(&["futuresdr::blocks::Throttle"])
+            .uses(&["fsdr_blocks::Throttle"])
             .code("Throttle::<$T>::new($rate)"),
         block("head", "Head", "Flow")
             .doc("Passes a fixed number of samples, then ends the flowgraph.", "limit, count, stop")
